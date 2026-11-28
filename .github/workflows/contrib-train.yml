@@ -1,0 +1,41 @@
+name: Contribution train
+
+on:
+  schedule:
+    - cron: "17 0 * * *"   # daily, 08:17 Asia/Shanghai
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/gen_train.py
+      - .github/workflows/contrib-train.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: contrib-train
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Render SVG
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: python3 scripts/gen_train.py --user "$OWNER" --out "$RUNNER_TEMP/contrib-train.svg"
+
+      - name: Publish to the output branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --orphan output
+          cp "$RUNNER_TEMP/contrib-train.svg" contrib-train.svg
+          git add contrib-train.svg
+          git commit -qm "Update contribution train"
+          git push -f origin output
